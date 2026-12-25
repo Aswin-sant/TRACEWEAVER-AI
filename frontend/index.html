@@ -1,48 +1,256 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TraceWeaver AI</title>
+
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TraceWeaver AI</title>
 <style>
-:root{color-scheme:dark}body{margin:0;background:#080D17;color:#F1F5FC;font:14px/1.5 Inter,system-ui,sans-serif}
-header{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:12px 20px;border-bottom:1px solid #26364D}h1{font-size:18px;margin:0 auto 0 0}
-main{display:grid;grid-template-columns:220px 1fr;gap:16px;padding:16px}@media(max-width:800px){main,.three{grid-template-columns:1fr!important}}
-button,input,select{font:inherit;color:inherit;background:#17253A;border:1px solid #26364D;border-radius:6px;padding:6px 10px}button{cursor:pointer}button:hover,.on{border-color:#20C8E8}
-nav button{display:block;width:100%;text-align:left;margin-bottom:6px}svg{width:100%;height:380px;background:#0C1422;border:1px solid #26364D}
-.three{display:grid;grid-template-columns:1fr 1fr;gap:12px}section{background:#111D2E;padding:12px;border-radius:8px}
-line{stroke:#477DFF;stroke-dasharray:6;animation:d 1s ease-out}@keyframes d{from{stroke-dashoffset:200}}g{cursor:pointer}text{fill:#91A3BA;font-size:10px}
-.demo{color:#EAB54B}@media(prefers-reduced-motion:reduce){line{animation:none}}
+:root{color-scheme:dark}
+body{margin:0;background:#080D17;color:#F1F5FC;font:14px/1.5 Inter,system-ui,sans-serif}
+header{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:12px 20px;border-bottom:1px solid #26364D}
+h1{font-size:18px;margin:0 auto 0 0}
+main{display:grid;grid-template-columns:220px 1fr;gap:16px;padding:16px}
+@media(max-width:800px){main,.three{grid-template-columns:1fr!important}}
+button,input,select{font:inherit;color:inherit;background:#17253A;border:1px solid #26364D;border-radius:6px;padding:6px 10px}
+button{cursor:pointer}
+button:hover,.on{border-color:#20C8E8}
+nav button{display:block;width:100%;text-align:left;margin-bottom:6px}
+svg{width:100%;height:380px;background:#0C1422;border:1px solid #26364D}
+.three{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+section{background:#111D2E;padding:12px;border-radius:8px}
+line{stroke:#477DFF;stroke-dasharray:6;animation:d 1s ease-out}
+@keyframes d{from{stroke-dashoffset:200}}
+g{cursor:pointer}
+text{fill:#91A3BA;font-size:10px}
+.demo{color:#EAB54B}
+@media(prefers-reduced-motion:reduce){line{animation:none}}
 </style>
-<header><h1>TraceWeaver AI</h1><span id="mode" class="demo"></span><span id="msg" role="status"></span>
-<input id="pw" type="password" placeholder="Password" aria-label="Password"><button id="in">Sign in</button>
-<input id="q" placeholder="Search indicator or ref" aria-label="Search"><label>Upload CSV <input id="file" type="file" accept=".csv"></label><button id="play">Replay</button><input id="time" type="range" aria-label="Show data up to date"><span id="day"></span><button id="test">Stress test</button><button id="sim">Add shared-hosting decoy</button></header>
-<main><nav id="nav"></nav><div id="view">Sign in to load complaints.</div></main>
+
+<header>
+<h1>TraceWeaver AI</h1>
+<span id="mode" class="demo"></span>
+<span id="msg" role="status"></span>
+<input id="pw" type="password" placeholder="Password" aria-label="Password">
+<button id="in">Sign in</button>
+<input id="q" placeholder="Search indicator or ref" aria-label="Search">
+<label>Upload CSV <input id="file" type="file" accept=".csv"></label>
+<button id="play">Replay</button>
+<input id="time" type="range" aria-label="Show data up to date">
+<span id="day"></span>
+<button id="test">Stress test</button>
+<button id="sim">Add shared-hosting decoy</button>
+</header>
+
+<main>
+<nav id="nav"></nav>
+<div id="view">Sign in to load complaints.</div>
+</main>
+
 <script>
-let token='',S,cur;const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-async function api(u,body,raw){const r=await fetch('/api/'+u,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+token,'Content-Type':raw?'text/csv':'application/json'},body:raw?body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw Error(j.detail);return j}
-const run=f=>async e=>{try{$('msg').textContent='';await f(e)}catch(x){$('msg').textContent=x.message}};
-let first,last,timer;const at=n=>new Date(first+n*864e5).toISOString().slice(0,10);
-async function load(asof){S=await api('state'+(asof?'?asof='+asof:''));if(!first){const d=S.complaints.map(x=>Date.parse(x.day));first=Math.min(...d);last=Math.max(...d);$('time').max=(last-first)/864e5;$('time').value=$('time').max}$('day').textContent=asof||'All dates';$('mode').textContent=S.mode=='demo'?'DEMO DATA (synthetic)':'Live data';draw()}
-function draw(){const q=$('q').value.toLowerCase(),list=S.campaigns.filter(c=>JSON.stringify([c.refs,c.links]).toLowerCase().includes(q));
-$('nav').innerHTML=`<p>${S.complaints.length} complaints, ${S.campaigns.length} campaigns</p>`+list.map(c=>`<button data-c="${c.id}" class="${c.id==cur?'on':''}">${c.id}, ${c.refs.length} complaints<br>${c.support}</button>`).join('');
-const c=list.find(x=>x.id==cur)||list[0];if(!c){$('view').textContent='No matching campaign.';return}cur=c.id;
-const L=c.links.slice(0,14),pos=(i,n,r)=>[400+r*1.8*Math.cos(i*6.283/n),190+r*Math.sin(i*6.283/n)];
-let svg=L.map((l,i)=>{const[x,y]=pos(i,L.length,140);return`<g data-l="${i}"><line x1="400" y1="190" x2="${x}" y2="${y}"/><circle cx="${x}" cy="${y}" r="9" fill="#9270FF"/><text x="${x}" y="${y+22}" text-anchor="middle">${esc(l.value)}</text></g>`}).join('');
+let token='',S,cur;
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+async function api(u,body,raw){
+const r=await fetch('/api/'+u,{
+method:body===undefined?'GET':'POST',
+headers:{
+Authorization:'Bearer '+token,
+'Content-Type':raw?'text/csv':'application/json'
+},
+body:raw?body:JSON.stringify(body)
+});
+const j=await r.json();
+if(!r.ok)throw Error(j.detail);
+return j
+}
+
+const run=f=>async e=>{
+try{$('msg').textContent='';await f(e)}
+catch(x){$('msg').textContent=x.message}
+};
+
+let first,last,timer;
+const at=n=>new Date(first+n*864e5).toISOString().slice(0,10);
+
+async function load(asof){
+S=await api('state'+(asof?'?asof='+asof:''));
+if(!first){
+const d=S.complaints.map(x=>Date.parse(x.day));
+first=Math.min(...d);
+last=Math.max(...d);
+$('time').max=(last-first)/864e5;
+$('time').value=$('time').max
+}
+$('day').textContent=asof||'All dates';
+$('mode').textContent=S.mode=='demo'?'DEMO DATA (synthetic)':'Live data';
+draw()
+}
+
+function draw(){
+const q=$('q').value.toLowerCase();
+const list=S.campaigns.filter(c=>JSON.stringify([c.refs,c.links]).toLowerCase().includes(q));
+
+$('nav').innerHTML=`<p>${S.complaints.length} complaints, ${S.campaigns.length} campaigns</p>`+
+list.map(c=>`<button data-c="${c.id}" class="${c.id==cur?'on':''}">${c.id}, ${c.refs.length} complaints<br>${c.support}</button>`).join('');
+
+const c=list.find(x=>x.id==cur)||list[0];
+if(!c){$('view').textContent='No matching campaign.';return}
+cur=c.id;
+
+const L=c.links.slice(0,14);
+const pos=(i,n,r)=>[400+r*1.8*Math.cos(i*6.283/n),190+r*Math.sin(i*6.283/n)];
+
+let svg=L.map((l,i)=>{
+const[x,y]=pos(i,L.length,140);
+return `<g data-l="${i}"><line x1="400" y1="190" x2="${x}" y2="${y}"/><circle cx="${x}" cy="${y}" r="9" fill="#9270FF"/><text x="${x}" y="${y+22}" text-anchor="middle">${esc(l.value)}</text></g>`
+}).join('');
+
 const refs=a=>a.slice(0,8).map(r=>`<button data-r="${esc(r)}">${esc(r)}</button>`).join(' ')+(a.length>8?` +${a.length-8} more`:'');
-$('view').innerHTML=`<h2>${c.id}: ${c.state}</h2><svg viewBox="0 0 800 390">${svg}<circle cx="400" cy="190" r="20" fill="#20C8E8"/></svg><div id="ev"></div>
-<div class="three"><section><h3>Supporting evidence, by first seen</h3>${c.links.map(l=>`<p><b>${l.type}</b> ${esc(l.value)}<br>${l.first} to ${l.last}<br>${refs(l.refs)} <button data-s="${esc(l.value)}">Mark as shared service</button></p>`).join('')}</section>
-<section><h3>Counter-hypothesis (rule-based)</h3>${c.against.map(a=>`<p>${esc(a.text)}<br>${refs(a.refs)}</p>`).join('')||'<p>No counter-evidence found by these rules. That is not proof.</p>'}
-<h3>Leads to verify</h3>${c.leads.map(l=>`<p>${esc(l.value)}: ${esc(l.why)}<br>${refs(l.refs)}</p>`).join('')||'<p>None.</p>'}</section></div>
-<h3>Evidence gaps to close</h3><ul>${c.gaps.map(g=>`<li>${esc(g)}</li>`).join('')}</ul>
-<h3>Investigator decision</h3><select id="st"><option>Pending review<option>Requires further evidence<option>Accepted for further investigation<option>Rejected<option>Unresolved<option>Closed<option>Proposed</select> <input id="why" placeholder="Reason (required)"> <button id="save">Save decision</button> <button id="pdf">Download PDF report</button>
-${c.history.map(h=>`<p>${esc(h.at)} ${esc(h.state)}: ${esc(h.reason)}</p>`).join('')}`}
-document.onclick=run(async e=>{const t=e.target.closest('button,g');if(!t)return;const d=t.dataset;
-if(t.id=='in'){token=(await api('login',{password:$('pw').value})).token;$('pw').hidden=t.hidden=true;await load()}
-else if(d.c){cur=d.c;draw()}
-else if(d.l){const l=S.campaigns.find(c=>c.id==cur).links[d.l];$('ev').innerHTML=`<p>${esc(l.value)} appears in ${l.refs.map(r=>`<button data-r="${esc(r)}">${esc(r)}</button>`).join(' ')}</p>`}
-else if(d.s){const reason=$('why').value;await api('shared',{value:d.s,reason});await load()}
-else if(t.id=='test'){const x=await api('stress');$('ev').innerHTML=`<section><h3>Stress test: ${x.filter(c=>c.passed).length} of ${x.length} passed</h3>${x.map(c=>`<p>${c.passed?'Passed':'FAILED'}: ${esc(c.name)}. ${c.linked?'Linked':'Kept apart'}.</p>`).join('')}<p>A gateway failure is a known limit: enter a reason below, then mark <b>gateway@fakebank</b>.</p><button data-s="gateway@fakebank">Mark test gateway as shared</button></section>`;$('ev').scrollIntoView()}
-else if(t.id=='play'){clearInterval(timer);let n=0;timer=setInterval(run(async()=>{n=Math.min(n+5,+$('time').max);$('time').value=n;if(n>=+$('time').max)clearInterval(timer);await load(at(n))}),900)}
-else if(t.id=='pdf'){const r=await fetch('/api/report/'+cur,{headers:{Authorization:'Bearer '+token}});if(!r.ok)throw Error((await r.json()).detail);const run_=r.headers.get('X-Run-Id'),a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=cur+'.pdf';a.click();const v=await api('runs/'+run_+'/reproduce');$('msg').textContent=`Report uses all dates. Run ${run_} reproduces: ${v.match?'yes':'NO'}`}
-else if(d.r){const v=await api('verify/'+encodeURIComponent(d.r)),r=S.complaints.find(x=>x.ref==d.r);$('ev').innerHTML=`<section><b>${esc(r.ref)}</b> ${r.day}<p>${esc(r.body)}</p><p>SHA-256 ${v.match?'matches':'MISMATCH'}<br><small>${v.stored}</small></p></section>`;$('ev').scrollIntoView()}
-else if(t.id=='sim'){const n=S.campaigns.length;await api('decoy',{});await load();$('msg').textContent=`Decoy added. Campaigns before ${n}, after ${S.campaigns.length}.`}
-else if(t.id=='save'){if(+$('time').value<+$('time').max)throw Error('Move the timeline to the end before deciding');await api('decide',{campaign:cur,state:$('st').value,reason:$('why').value});await load()}});
-$('time').oninput=run(async()=>{clearInterval(timer);await load(at(+$('time').value))});
-$('q').oninput=()=>S&&draw();$('file').onchange=run(async e=>{const r=await api('upload',await e.target.files[0].text(),true);await load();$('msg').textContent=`Added ${r.added}, duplicates ${r.duplicates}`;e.target.value=''});
-</script></html>
+
+$('view').innerHTML=`
+<h2>${c.id}: ${c.state}</h2>
+<svg viewBox="0 0 800 390">${svg}<circle cx="400" cy="190" r="20" fill="#20C8E8"/></svg>
+<div id="ev"></div>
+<div class="three">
+<section>
+<h3>Supporting evidence, by first seen</h3>
+${c.links.map(l=>`<p><b>${l.type}</b> ${esc(l.value)}<br>${l.first} to ${l.last}<br>${refs(l.refs)} <button data-s="${esc(l.value)}">Mark as shared service</button></p>`).join('')}
+</section>
+<section>
+<h3>Counter-hypothesis (rule-based)</h3>
+${c.against.map(a=>`<p>${esc(a.text)}<br>${refs(a.refs)}</p>`).join('')||'<p>No counter-evidence found by these rules. That is not proof.</p>'}
+<h3>Leads to verify</h3>
+${c.leads.map(l=>`<p>${esc(l.value)}: ${esc(l.why)}<br>${refs(l.refs)}</p>`).join('')||'<p>None.</p>'}
+</section>
+</div>
+<h3>Evidence gaps to close</h3>
+<ul>${c.gaps.map(g=>`<li>${esc(g)}</li>`).join('')}</ul>
+<h3>Investigator decision</h3>
+<select id="st">
+<option>Pending review</option>
+<option>Requires further evidence</option>
+<option>Accepted for further investigation</option>
+<option>Rejected</option>
+<option>Unresolved</option>
+<option>Closed</option>
+<option>Proposed</option>
+</select>
+<input id="why" placeholder="Reason (required)">
+<button id="save">Save decision</button>
+<button id="pdf">Download PDF report</button>
+${c.history.map(h=>`<p>${esc(h.at)} ${esc(h.state)}: ${esc(h.reason)}</p>`).join('')}
+`
+}
+
+document.onclick=run(async e=>{
+const t=e.target.closest('button,g');
+if(!t)return;
+const d=t.dataset;
+
+if(t.id=='in'){
+token=(await api('login',{password:$('pw').value})).token;
+$('pw').hidden=t.hidden=true;
+await load()
+}
+
+else if(d.c){
+cur=d.c;
+draw()
+}
+
+else if(d.l){
+const l=S.campaigns.find(c=>c.id==cur).links[d.l];
+$('ev').innerHTML=`<p>${esc(l.value)} appears in ${l.refs.map(r=>`<button data-r="${esc(r)}">${esc(r)}</button>`).join(' ')}</p>`
+}
+
+else if(d.s){
+const reason=window.prompt(
+`Why should "${d.s}" be treated as shared infrastructure? Enter an investigation reason:`
+);
+
+if(reason===null)return;
+
+if(!reason.trim()){
+throw Error('A reason is required before marking this identifier as shared service.')
+}
+
+await api('shared',{
+value:d.s,
+reason:reason.trim()
+});
+
+await load();
+
+$('msg').textContent=`Marked ${d.s} as shared service. Campaign refreshed.`
+}
+
+else if(t.id=='test'){
+const x=await api('stress');
+$('ev').innerHTML=`<section><h3>Stress test: ${x.filter(c=>c.passed).length} of ${x.length} passed</h3>${x.map(c=>`<p>${c.passed?'Passed':'FAILED'}: ${esc(c.name)}. ${c.linked?'Linked':'Kept apart'}.</p>`).join('')}<p>A gateway failure is a known limit: enter a reason below, then mark <b>gateway@fakebank</b>.</p><button data-s="gateway@fakebank">Mark test gateway as shared</button></section>`;
+$('ev').scrollIntoView()
+}
+
+else if(t.id=='play'){
+clearInterval(timer);
+let n=0;
+timer=setInterval(run(async()=>{
+n=Math.min(n+5,+$('time').max);
+$('time').value=n;
+if(n>=+$('time').max)clearInterval(timer);
+await load(at(n))
+}),900)
+}
+
+else if(t.id=='pdf'){
+const r=await fetch('/api/report/'+cur,{headers:{Authorization:'Bearer '+token}});
+if(!r.ok)throw Error((await r.json()).detail);
+const run_=r.headers.get('X-Run-Id');
+const a=document.createElement('a');
+a.href=URL.createObjectURL(await r.blob());
+a.download=cur+'.pdf';
+a.click();
+const v=await api('runs/'+run_+'/reproduce');
+$('msg').textContent=`Report uses all dates. Run ${run_} reproduces: ${v.match?'yes':'NO'}`
+}
+
+else if(d.r){
+const v=await api('verify/'+encodeURIComponent(d.r));
+const r=S.complaints.find(x=>x.ref==d.r);
+$('ev').innerHTML=`<section><b>${esc(r.ref)}</b> ${r.day}<p>${esc(r.body)}</p><p>SHA-256 ${v.match?'matches':'MISMATCH'}<br><small>${v.stored}</small></p></section>`;
+$('ev').scrollIntoView()
+}
+
+else if(t.id=='sim'){
+const n=S.campaigns.length;
+await api('decoy',{});
+await load();
+$('msg').textContent=`Decoy added. Campaigns before ${n}, after ${S.campaigns.length}.`
+}
+
+else if(t.id=='save'){
+if(+$('time').value<+$('time').max)throw Error('Move the timeline to the end before deciding');
+await api('decide',{
+campaign:cur,
+state:$('st').value,
+reason:$('why').value
+});
+await load()
+}
+});
+
+$('time').oninput=run(async()=>{
+clearInterval(timer);
+await load(at(+$('time').value))
+});
+
+$('q').oninput=()=>S&&draw();
+
+$('file').onchange=run(async e=>{
+const r=await api('upload',await e.target.files[0].text(),true);
+await load();
+$('msg').textContent=`Added ${r.added}, duplicates ${r.duplicates}`;
+e.target.value=''
+});
+</script>
+</html>
